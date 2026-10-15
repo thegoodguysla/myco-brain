@@ -16,12 +16,15 @@
  *   mycobrain-setup --db-url <url>     point at your own Postgres
  *   mycobrain-setup --api-key <key>    BRAIN_API_KEY
  *
+ *   mycobrain-setup memory [flags]     automatic memory: database, init, hooks,
+ *                                      MCP entries, embeddings, worker, self-check
+ *                                      (see memory-cli/setup/setup.ts)
+ *
  * The flow is a step machine: each step is a pure `(deps, ctx) => StepResult`
  * with ALL its I/O (prompts, machine probes, DB probe, client wiring, zip scan,
  * doctor) injected, so the whole orchestrator is unit-testable with no terminal,
  * no database, and no real export on disk. main() wires the real implementations.
  */
-import "dotenv/config";
 import { execFileSync, spawnSync } from "node:child_process";
 import { promises as fs, realpathSync } from "node:fs";
 import { homedir, platform as osPlatform } from "node:os";
@@ -581,6 +584,18 @@ export function parseGuidedArgs(argv: string[]): { flags: GuidedFlags; opts: Ins
 }
 
 async function main(): Promise<void> {
+  if (process.argv[2] === "memory") {
+    // The memory path never reads a .env: where memory lives must not depend on
+    // the directory setup happens to run in (the memory CLI follows the same rule).
+    const { realDeps, runMemorySetup } = await import("./memory-cli/setup/setup.js");
+    const { processIo } = await import("./memory-cli/main.js");
+    const io = processIo();
+    const code = await runMemorySetup(await realDeps(io), process.argv.slice(3));
+    process.exitCode = code;
+    setTimeout(() => process.exit(code), 2000).unref();
+    return;
+  }
+  (await import("dotenv")).config();
   const { flags, opts } = parseGuidedArgs(process.argv.slice(2));
   const pathCtx: PathCtx = {
     platform: osPlatform(),
@@ -629,7 +644,9 @@ const invokedDirectly = (() => {
 
 if (invokedDirectly) {
   main()
-    .then(() => process.exit(0))
+    .then(() => {
+      if (process.argv[2] !== "memory") process.exit(0);
+    })
     .catch((err) => {
       console.error(`\nsetup failed: ${(err as Error).message}\n`);
       process.exit(1);

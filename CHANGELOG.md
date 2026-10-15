@@ -5,6 +5,98 @@ All notable changes to Myco Brain are documented here. This project follows
 a major version** — the inputs and outputs of the `brain_*` MCP tools will not
 break in a 1.x release.
 
+## [1.3.0] — 2026-10-15
+
+The memory layer release. Myco now leads with shared memory for your agents:
+one command sets it up, Claude Code and Codex recall and capture automatically,
+and Cursor, Windsurf and Claude Desktop get it over MCP. The document engine
+(ingest, knowledge graph, dynamic schema) still ships and is now optional.
+**Additive only:** two new MCP tools (`brain_memory_context`,
+`brain_memory_write`) and a new `mycobrain-memory` command. No engine tool
+contract changes and no engine migrations. The memory store has its own schema
+(`mcp-server/memory-schema/0000`–`0011`), applied by setup.
+Start here: [docs/memory-quickstart.md](docs/memory-quickstart.md). Every
+command: [docs/memory-cli.md](docs/memory-cli.md).
+
+### Added
+- **`mycobrain-setup memory`, a one-command memory install.** It finds or starts
+  a local Postgres with pgvector, or takes a Supabase, Neon, RDS or other
+  Postgres connection string by reference (`env:` or `file:`), never as a flag.
+  It shows each change and waits for a yes, backs up every file it edits, and
+  finishes by writing one fact and recalling it. Every answer has a flag for
+  scripted installs, and `--dry-run` writes nothing.
+  `mycobrain-setup memory --uninstall` removes what it added and restores
+  untouched config files byte for byte.
+- **Starter templates.** `agency`, `design-studio`, `architecture-firm`,
+  `solo-consultant`, or `custom`, a guided interview that writes a template for
+  your own business.
+- **Hooks for Claude Code and Codex.** Recall at session start and on each
+  prompt, and capture of finished sessions. A prompt that names a client ranks
+  that client's facts first and leaves out other clients' facts.
+- **Two MCP tools for every runtime.** `brain_memory_context` recalls facts for a
+  plain-language question (ranked by matching words, and by meaning when a local
+  Ollama embedder answers). `brain_memory_write` records one fact with its
+  source. Setup adds them as the `myco-memory` server to Claude Code, Codex,
+  Cursor, Windsurf and Claude Desktop. See [docs/api-reference.md](docs/api-reference.md).
+- **`mycobrain-memory`**, the memory command line: `recall`, `write`,
+  `history`, `dossier`, `house`, `entity`, `binding`, `template`, `config`,
+  `health`, `outbox`, `worker`, `service`, `backup`, `dream` and `review`. Every
+  command takes `--help`.
+- **Supersession with history.** A changed fact supersedes the old one and keeps
+  it. `mycobrain-memory history <ref or id>` shows the chain and each reason.
+- **Client-scoped agents.** `mycobrain-memory binding add <name> --house <slug>`
+  gives an agent read and write on one client's house only, capped at `normal`
+  sensitivity, with its own credential in a 0600 file.
+- **A background worker that needs no API key.** It harvests finished sessions
+  with your own `claude` or `codex` CLI subscription, embeds new facts with local
+  Ollama (`nomic-embed-text`), and delivers writes queued while the database was
+  unreachable. Setup can install it as a launchd agent (macOS) or a systemd user
+  service (Linux).
+- **Dream, off by default.** When enabled, it proposes merges of duplicates,
+  per-client dossiers and cross-client patterns. Nothing changes until you
+  approve it with `mycobrain-memory review approve`.
+- **`mycobrain-doctor --memory`** checks the config, the database and schema
+  version, each runtime's credential, the hooks, the worker and Ollama, with the
+  fix for anything that is off.
+
+### Changed
+- **The README and quickstart lead with the memory layer.** The engine is
+  presented as optional.
+- **The MCP server picks its mode from its environment.** With only `MEMORY_*`
+  variables set it lists the 2 memory tools, and its instructions name them; an
+  engine tool called anyway answers with a pointer to them. With an engine key
+  as well it lists all 15 tools and describes both layers. Without `MEMORY_*`
+  variables it behaves as in 1.2.9, plus the two memory tools.
+- **`npm run audit:tokens` also reports memory-only mode.** All 15 tool
+  definitions come to about 4.0K tokens; the 2 memory tools to about 1.5K
+  (gpt-4o tokenizer).
+- `examples/claude-desktop-config.json` now runs the server with `npx` and the
+  memory variables, instead of a local Docker image.
+
+### Fixed
+- No engine fixes in this release. Issues found in pre-release clean-machine
+  testing of the memory layer were fixed before 1.3.0 and are part of the
+  features above.
+
+### Security
+- **No secret in any config file setup edits.** MCP entries carry
+  `MEMORY_DATABASE_URL_FILE`, `MEMORY_GATEWAY_CREDENTIAL_FILE` and
+  `MEMORY_GATEWAY_AUDIENCE`: paths to 0600 files and an audience. Each runtime
+  has its own credential, which can be revoked on its own.
+- **Scope is enforced in the database.** Every memory read and write is checked
+  against the binding's houses and sensitivity cap. Tool arguments can narrow a
+  result, never widen it.
+- **Money and private matters default to `internal`.** When a writer does not
+  set sensitivity, domain `revenue` or `personal`, assertion type `price`, or a
+  fact flagged sensitive is stored as `internal`, which a client-scoped agent
+  cannot read unless granted `--read internal`.
+- **The harvest child is isolated from your own settings.** It runs in its own
+  empty directory with hooks off. The `claude` child also gets no tools, no MCP
+  servers, no skills and no saved session; the `codex` child ignores your rules.
+- **Privacy gate in CI.** `scripts/privacy-scan.mjs` fails the build on private
+  names, personal paths or secrets anywhere in the repository or the npm
+  tarball.
+
 ## [1.2.9] — 2026-06-24
 
 A first-run and surfacing release: connecting Myco is now a guided, self-healing

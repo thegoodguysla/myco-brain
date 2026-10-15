@@ -1,17 +1,13 @@
 {
   "mcpServers": {
-    "myco-brain": {
-      "command": "docker",
-      "args": [
-        "run",
-        "-i",
-        "--rm",
-        "--network",
-        "host",
-        "-e",
-        "DATABASE_URL=postgresql://brain:brain@localhost:5432/brain",
-        "myco-brain-mcp-server"
-      ]
+    "myco-memory": {
+      "command": "npx",
+      "args": ["-y", "@mycobrain/mcp-server"],
+      "env": {
+        "MEMORY_DATABASE_URL_FILE": "/Users/you/.config/mycobrain/credentials/memory-service.url",
+        "MEMORY_GATEWAY_CREDENTIAL_FILE": "/Users/you/.config/mycobrain/credentials/claude-desktop.credential",
+        "MEMORY_GATEWAY_AUDIENCE": "mcp.claude-desktop"
+      }
     }
   }
 }

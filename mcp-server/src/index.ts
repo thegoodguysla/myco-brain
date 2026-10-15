@@ -15,10 +15,19 @@
  *   brain_get_related    — relational context query with provenance
  *   brain_stats          — workspace memory-health snapshot
  *
+ * plus the portable memory tools:
+ *   brain_memory_context — scoped, bitemporal read of source-backed facts
+ *   brain_memory_write   — governed, idempotent, supersede-never-overwrite write
+ *
  * Authentication: BRAIN_API_KEY (brain_<workspaceId>_<agentId>_<secret>)
  *             or  BRAIN_SERVICE_ROLE_KEY (Supabase service-role JWT)
  *
  * Database: DATABASE_URL or SUPABASE_DB_URL (PostgreSQL connection string)
+ *
+ * Portable memory: MEMORY_GATEWAY_CREDENTIAL + MEMORY_GATEWAY_AUDIENCE name the
+ * agent binding; MEMORY_DATABASE_URL names the memory database, or, when it is
+ * unset, DATABASE_URL is used if the memory schema is installed there. The
+ * memory tools do not use the engine's API key, workspace or query log.
  */
 import "dotenv/config";
 import { createServer } from "node:http";
@@ -32,6 +41,7 @@ import {
 } from "@modelcontextprotocol/sdk/types.js";
 import { ATTRIBUTION_CONTRACT_CLAUSE } from "./attribution.js";
 import { RUNTIME_CONTRACT } from "./agent-instructions.js";
+import { engineUnavailableMessage, instructionsForMode, serverMode, toolsForMode } from "./server-mode.js";
 import { z } from "zod";
 
 import { resolveAuth } from "./auth.js";
@@ -53,6 +63,26 @@ import { stats, StatsInput } from "./tools/stats.js";
 import { setMode, SetModeInput } from "./tools/set-mode.js";
 import { selfCheck, SelfCheckInput } from "./tools/check.js";
 import { getRetrievalObservabilitySnapshot } from "./retrieval-observability.js";
+import {
+  closePortableMemoryPool,
+  MEMORY_NOT_CONFIGURED_MESSAGE,
+  PortableMemoryConfigError,
+  readPortableMemoryConfig,
+  withPortableMemory,
+} from "./portable-memory-db.js";
+import { defaultQueryEmbedder, getMemoryContext, MemoryContextInput } from "./tools/portable-memory-context.js";
+import { MemoryWriteInput, writeMemory } from "./tools/portable-memory-write.js";
+import {
+  MEMORY_ASSERTION_TYPES,
+  MEMORY_DOMAINS,
+  MEMORY_FACT_TYPES,
+  MEMORY_LIFECYCLES,
+  MEMORY_RELATIONS,
+  MEMORY_SENSITIVITIES,
+  MEMORY_SOURCE_KINDS,
+  MEMORY_VOLATILITIES,
+  MEMORY_WRITABLE_FACT_TYPES,
+} from "./portable-memory-contract.js";
 
 // ---------------------------------------------------------------------------
 // Tool manifest
@@ -367,6 +397,82 @@ export const TOOLS: Tool[] = [
       },
     },
   },
+  {
+    name: "brain_memory_context",
+    description:
+      "Recall durable, source-backed facts from the shared memory before you act: decisions, preferences, commitments, prices, and what changed. Ask in plain words (\"What tree are we using for the Riverton plaza, and why?\"): the query is ranked by how many of its distinctive words a fact matches, and by meaning when a local embedder runs, so no word has to match. Every result carries its source and its effective dates, so cite the source rather than treating recall as unstated truth. Houses are your top-level boundaries (for example your own company and each client); scope comes from this server's credential, so filters can narrow a result but never widen it. Omit query to list by filters (a house, an entity, a fact type). as_of answers what was true then; known_at also limits results to what had been recorded by then. Superseded facts appear only for past as_of times.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "A question or keywords, in plain words. Omit to list by filters." },
+        match: { type: "string", enum: ["any", "all"], description: "any (default): rank by matched words, none required. all: every word must match." },
+        as_of: { type: "string", format: "date-time", description: "Effective-time cutoff (default now)" },
+        known_at: { type: "string", format: "date-time", description: "Optional record-time cutoff for a bitemporal snapshot" },
+        house: { type: "string", description: "House slug, e.g. your-company or a client's slug" },
+        entity: { type: "string", description: "Entity canonical name" },
+        entity_kind: { type: "string", description: "Disambiguates an entity name shared across kinds" },
+        client_scope: { type: "string" },
+        task_scope: { type: "string" },
+        fact_type: { type: "string", enum: [...MEMORY_FACT_TYPES] },
+        agent_id: { type: "string", description: "Only lessons carry an agent id" },
+        limit: { type: "number", minimum: 1, maximum: 100 },
+      },
+    },
+  },
+  {
+    name: "brain_memory_write",
+    description:
+      "Record one durable fact the moment it appears (a decision, commitment, price, preference, or correction), with its source. Required besides the listed fields: raw_payload (the source text, as an object such as {\"text\": \"...\"}) or source.content_sha256, exactly one of the two. Facts are never silently overwritten: to change one, pass supersedes with the old assertion_id and a supersede_reason, and the history is kept. Retrying with the same idempotency_key returns the original write; reusing a key for different content is refused. The store records the fact for the instance owner with attestation reported, authority_rank 2 and confidence 0.75, and refuses it unless this server's credential may write that house, entity, client scope, task scope and sensitivity. Dossiers, patterns and pricing outcomes come only from the reviewed consolidation path. Houses are slugs (your company, each client, or unassigned); entities are canonical names created by an administrator. Sensitivity: leave it out and the store picks per fact: internal for money (domain revenue, assertion_type price) and private matters (domain personal), or when you set sensitive: true; normal otherwise, so agents scoped to that client can read it. Pass sensitivity explicitly to override; a credential capped at normal must write normal. raw_payload is the source body, identical for every fact taken from that source, and is digested, never stored; send source.content_sha256 instead when the body is not at hand, and source.locator for where it lives.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        content: { type: "string", description: "One fact, in a full sentence with its date" },
+        source: {
+          type: "object",
+          properties: {
+            kind: { type: "string", enum: [...MEMORY_SOURCE_KINDS], description: "Kind of channel the fact came from: manual (typed by a person), import, meeting_transcript, email, chat, document, note, voice_note, agent_session, calendar, crm, or web" },
+            ref: { type: "string", description: "Stable reference to the source (message id, file path, URL)" },
+            recorded_at: { type: "string", format: "date-time" },
+            locator: { type: "string", description: "Where the source body lives; only its digest is stored" },
+            content_sha256: { type: "string", description: "Hex SHA-256 of the source body; defaults to the digest of raw_payload" },
+          },
+          required: ["kind", "ref", "recorded_at"],
+        },
+        event_date: { type: "string", format: "date" },
+        effective_from: { type: "string", format: "date-time" },
+        effective_to: { type: "string", format: "date-time" },
+        classification: {
+          type: "object",
+          properties: {
+            house: { type: "string", description: "House slug, e.g. your-company, a client's slug, or unassigned" },
+            client_scope: { type: "string" },
+            task_scope: { type: "string" },
+            entity: { type: "string", description: "Entity canonical name" },
+            entity_kind: { type: "string" },
+            second_entity: { type: "string", description: "Required for relationship facts only" },
+            second_entity_kind: { type: "string" },
+            relation: { type: "string", enum: [...MEMORY_RELATIONS] },
+            lifecycle: { type: "string", enum: [...MEMORY_LIFECYCLES] },
+            fact_type: { type: "string", enum: [...MEMORY_WRITABLE_FACT_TYPES] },
+            assertion_type: { type: "string", enum: [...MEMORY_ASSERTION_TYPES] },
+            domain: { type: "string", enum: [...MEMORY_DOMAINS] },
+            volatility: { type: "string", enum: [...MEMORY_VOLATILITIES] },
+            sensitivity: { type: "string", enum: [...MEMORY_SENSITIVITIES], description: "Omit to let the store choose: internal for money (domain revenue, assertion_type price), private matters (domain personal) or sensitive: true; normal otherwise" },
+            sensitive: { type: "boolean", description: "true for money or a private matter (margins, personnel, anything said in confidence); used only when sensitivity is omitted" },
+            canonical_ref: { type: "string" },
+          },
+          required: ["lifecycle", "fact_type", "assertion_type", "domain", "volatility"],
+        },
+        idempotency_key: { type: "string" },
+        trace_id: { type: "string" },
+        span_id: { type: "string" },
+        raw_payload: { type: "object", description: "The source body; digested, never stored" },
+        supersedes: { type: "string", format: "uuid", description: "assertion_id this fact replaces" },
+        supersede_reason: { type: "string", description: "Required when supersedes is set" },
+      },
+      required: ["content", "source", "event_date", "effective_from", "classification", "idempotency_key", "trace_id"],
+    },
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -384,12 +490,16 @@ const { version: PACKAGE_VERSION } = createRequire(import.meta.url)(
   "../package.json"
 ) as { version: string };
 
+// What this process can do decides what agents are told: a memory-only install
+// (no engine API key) lists and describes only the memory tools.
+const SERVER_MODE = serverMode(process.env);
+
 const server = new Server(
   { name: "brain", version: PACKAGE_VERSION },
-  { capabilities: { tools: {} }, instructions: SERVER_INSTRUCTIONS }
+  { capabilities: { tools: {} }, instructions: instructionsForMode(SERVER_MODE, SERVER_INSTRUCTIONS) }
 );
 
-server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }));
+server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: toolsForMode(TOOLS, SERVER_MODE) }));
 
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const { name, arguments: args } = request.params;
@@ -399,6 +509,16 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   }
 
   const rawArgs = args as Record<string, unknown>;
+
+  // The portable memory tools authenticate with their own server-side gateway
+  // credential, never with the engine's API key or tool-supplied identity, and
+  // are not written to the engine's workspace-readable query log (the memory
+  // store keeps its own audit trail). They therefore run before engine auth,
+  // so a memory-only install works without an engine workspace.
+  if (name === "brain_memory_context" || name === "brain_memory_write") {
+    return handleMemoryTool(name, rawArgs);
+  }
+  if (SERVER_MODE === "memory-only") return errorResponse(engineUnavailableMessage(name));
 
   // By default the stdio server derives identity ONLY from its environment
   // (BRAIN_API_KEY / BRAIN_SERVICE_ROLE_KEY) — caller-supplied api_key /
@@ -551,6 +671,35 @@ function errorResponse(message: string) {
   };
 }
 
+// The same query embedder as `mycobrain-memory recall`: local Ollama, from the memory config.
+const memoryEmbedder = defaultQueryEmbedder(process.env);
+
+async function handleMemoryTool(
+  name: "brain_memory_context" | "brain_memory_write",
+  rawArgs: Record<string, unknown>,
+) {
+  try {
+    const config = readPortableMemoryConfig();
+    if (!config) return errorResponse(MEMORY_NOT_CONFIGURED_MESSAGE);
+    let result: unknown;
+    if (name === "brain_memory_context") {
+      const input = MemoryContextInput.parse(rawArgs);
+      result = await withPortableMemory(config, (client) => getMemoryContext(client, config, input, { embed: memoryEmbedder }));
+    } else {
+      const input = MemoryWriteInput.parse(rawArgs);
+      result = await withPortableMemory(config, (client) => writeMemory(client, config, input));
+    }
+    return { content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }] };
+  } catch (err) {
+    if (err instanceof z.ZodError) {
+      return errorResponse(`Validation error: ${err.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
+    }
+    if (err instanceof PortableMemoryConfigError) return errorResponse(err.message);
+    console.error(`[brain] Tool ${name} error:`, (err as Error).message);
+    return errorResponse(`Tool error: ${(err as Error).message}`);
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Startup
 // ---------------------------------------------------------------------------
@@ -637,6 +786,7 @@ async function main(): Promise<void> {
       await new Promise<void>((resolve) => healthServer?.close(() => resolve()));
     }
     await closePool();
+    await closePortableMemoryPool().catch(() => undefined);
     process.exit(0);
   });
 }

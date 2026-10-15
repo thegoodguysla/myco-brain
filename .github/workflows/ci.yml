@@ -7,6 +7,22 @@ on:
     branches: [main, develop]
 
 jobs:
+  privacy-gate:
+    name: Privacy gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Scanner tests
+        run: node --test scripts/privacy-scan.test.mjs
+      - name: Build the npm package so its tarball contents are scanned
+        working-directory: mcp-server
+        run: npm ci --no-audit --no-fund && npm run build
+      - name: No private names or secrets in the tree or the npm tarball
+        run: node scripts/privacy-scan.mjs --npm-pack
+
   lint-typecheck-build:
     name: Lint, typecheck & build
     runs-on: ubuntu-latest

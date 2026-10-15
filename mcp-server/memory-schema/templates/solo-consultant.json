@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "solo-consultant",
+  "label": "Solo consultant",
+  "description": "One person advising a handful of clients. A single house holds the practice itself; add a house per client when their facts must stay apart.",
+  "houseStrategy": "single",
+  "houseHint": "Everything lands in your own house by default. When a client's facts must stay apart, add a house for them: mycobrain-memory house add <client-slug> \"<Client Name>\".",
+  "entityKinds": [
+    { "kind": "client", "label": "Client", "examples": ["Brightline Logistics"] },
+    { "kind": "engagement", "label": "Engagement", "examples": ["pricing review", "a six-week sprint"] },
+    { "kind": "person", "label": "Person", "examples": ["the client's COO", "a referral contact"] }
+  ],
+  "worthRemembering": [
+    "Rates, terms and what each client actually agreed to pay.",
+    "Commitments you made: deliverables, dates, follow-ups promised on a call.",
+    "Client context that took a while to learn: politics, constraints, history.",
+    "What worked and what did not, so the next engagement starts smarter.",
+    "Referrals: who sent whom, and who you owe a thank-you."
+  ],
+  "exampleWrites": [
+    {
+      "text": "Brightline Logistics: engagement priced at $12,000 fixed for six weeks, 50% up front; signed 2026-02-10.",
+      "factType": "assertion", "assertionType": "price", "domain": "revenue", "relation": "client", "entityKind": "client"
+    },
+    {
+      "text": "Workshops run better as two 90-minute sessions than one half day; attention drops after the first break.",
+      "factType": "lesson", "assertionType": "lesson", "domain": "delivery"
+    }
+  ],
+  "sourceKinds": ["meeting_transcript", "email", "note", "calendar", "agent_session"]
+}

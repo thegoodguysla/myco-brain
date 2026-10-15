@@ -1,12 +1,26 @@
 # Tool API Reference
 
-Myco Brain exposes 13 MCP tools. A connected agent calls them by name; you
-rarely call them by hand. This reference lists each tool's purpose, inputs, and
-what it returns.
+Myco Brain's MCP server lists up to 15 tools. A connected agent calls them by
+name; you rarely call them by hand. This reference lists each tool's purpose,
+inputs, and what it returns.
+
+Which tools a server lists depends on its environment:
+
+| Mode | When | Tools listed |
+|---|---|---|
+| Memory only | `MEMORY_*` variables set, no `BRAIN_API_KEY` (what `mycobrain-setup memory` writes) | 2: `brain_memory_context`, `brain_memory_write` |
+| Both | `MEMORY_*` variables and `BRAIN_API_KEY` set | 15 |
+| Engine only | no `MEMORY_*` variables (the Docker quickstart) | 15; the two memory tools return a "Memory store not configured" error |
+
+In memory-only mode, an engine tool called by name returns a message pointing to
+the memory tools.
 
 ## Common fields
 
-Every tool accepts these optional fields, but on the **stdio** server they are
+These apply to the 13 engine tools. The memory tools take their scope only from
+the server's memory credential (see [Shared memory](#shared-memory)).
+
+Every engine tool accepts these optional fields, but on the **stdio** server they are
 **ignored by default** — identity comes only from the server's environment (and,
 for `brain_` keys, the key itself), so a prompt-injected agent can't pass its own
 `workspace_id` to reach another workspace. Set `BRAIN_TRUST_REQUEST_IDENTITY=1`
@@ -161,3 +175,63 @@ Pull-only health check: the "self-check that talks." Costs tokens only when invo
 - `pending_limit` (number, default `5`, max `25`): max pending approvals to return inline.
 
 **Returns:** `{ mode, working, pending, problems, summary }`. `working` reports live document/chunk/embedded counts plus a per-source-agent breakdown (`by_source`); `pending` lists items awaiting your approval; `problems` is a list of `{ id, severity, title, detail, fix }` (for example, semantic search off, embeddings behind, extraction backlog), each with a concrete fix.
+
+---
+
+## Shared memory
+
+The memory layer's two tools. They read and write a separate memory store set up
+by `mycobrain-setup memory` ([memory quickstart](memory-quickstart.md)). The
+server connects with three variables, each pointing at a 0600 file or holding a
+value:
+
+- `MEMORY_DATABASE_URL_FILE` (or `MEMORY_DATABASE_URL`): the gateway login's connection string.
+- `MEMORY_GATEWAY_CREDENTIAL_FILE` (or `MEMORY_GATEWAY_CREDENTIAL`): this runtime's binding credential.
+- `MEMORY_GATEWAY_AUDIENCE`: the binding's audience, for example `mcp.cursor`.
+
+**Scope rules.** Scope comes from the credential, never from tool arguments. Every
+read and write is checked in the database against the binding's grants: which
+houses (clients) it may read and write, and the highest sensitivity it may see.
+Filters such as `house` or `entity` can narrow a result but never widen it. A
+binding made with `mycobrain-memory binding add <name> --house <slug>` sees only
+that house, reads `normal` facts only unless it was given `--read internal`, and
+cannot write anywhere else. Only the owner creates houses and entities, so an
+agent cannot widen its own scope.
+
+### `brain_memory_context`
+Recall durable, source-backed facts before acting: decisions, preferences,
+commitments, prices and what changed.
+
+- `query` (string): a question or keywords in plain words. Omit it to list by filters.
+- `match` (string: `any` | `all`, default `any`): `any` ranks facts by how many of the query's distinctive words they match, with none required, and also by meaning when a local embedder (Ollama `nomic-embed-text`) answers. `all` requires every word.
+- `as_of` (date-time, default now): what was true at that time. Superseded facts appear only for past `as_of` times.
+- `known_at` (date-time): also limit results to what had been recorded by then (a bitemporal snapshot).
+- `house` (house slug), `entity` (canonical name), `entity_kind`, `client_scope`, `task_scope`, `fact_type`, `agent_id` (lessons only): filters.
+- `limit` (number, 1 to 100).
+
+**Returns:** `{ mode, retrieval, matched_terms?, coverage, store: "portable-memory", principal_id, audience, as_of, known_at?, assertions: [...] }`. `retrieval` is `hybrid` when the embedder answered and `lexical` otherwise; `matched_terms` shows the reduced query when it differs from what was asked. Each assertion carries `assertion_id`, `content`, `event_date`, `effective_from`, `effective_to`, `recorded_at`, `status`, `source` (`kind`, `ref`, `recorded_at`, `locator`), `classification` (house, entity, fact and assertion type, domain, sensitivity, authority rank, confidence and the rest), `successor_assertion_id` and `score`.
+
+### `brain_memory_write`
+Record one durable fact the moment it appears (a decision, commitment, price,
+preference or correction), with its source.
+
+- `content` (string, **required**): one fact, as a full sentence with its date.
+- `source` (object, **required**): `kind` (`manual`, `import`, `meeting_transcript`, `email`, `chat`, `document`, `note`, `voice_note`, `agent_session`, `calendar`, `crm` or `web`), `ref` (a stable reference such as a message id, path or URL) and `recorded_at` are required; `locator` and `content_sha256` are optional.
+- `raw_payload` (object) **or** `source.content_sha256`, exactly one: the source body (for example `{ "text": "..." }`), which is digested and never stored, or its hex SHA-256.
+- `event_date` (date), `effective_from` (date-time), **required**; `effective_to` (date-time) optional.
+- `classification` (object, **required**): `lifecycle`, `fact_type`, `assertion_type`, `domain` and `volatility` are required; `house`, `entity`, `entity_kind`, `second_entity`, `second_entity_kind` and `relation` (for relationship facts), `client_scope`, `task_scope`, `sensitivity`, `sensitive` and `canonical_ref` are optional.
+- `idempotency_key`, `trace_id` (string, **required**); `span_id` optional. Retrying with the same key returns the original write; reusing a key for different content is refused.
+- `supersedes` (assertion id) and `supersede_reason`: replace an earlier fact. The old fact is kept and `mycobrain-memory history` shows both with the reason.
+
+**Sensitivity default.** Leave `classification.sensitivity` out and the store
+picks one per fact: `internal` for money (domain `revenue`, assertion type
+`price`), private matters (domain `personal`), or when `classification.sensitive`
+is `true`; `normal` otherwise, so an agent scoped to that client can read it. An
+explicit `sensitivity` wins. A credential capped at `normal` must write `normal`.
+
+The store records the fact for the instance owner with attestation `reported`,
+authority rank 2 and confidence 0.75, and refuses it unless the credential may
+write that house, entity, scope and sensitivity. Dossiers, patterns and pricing
+outcomes come only from the reviewed Dream path, never from this tool.
+
+**Returns:** `{ store: "portable-memory", assertion_id, receipt_id, created, principal_id, audience, superseded_assertion_id }`. `created` is `false` when an idempotent retry returned the original write.

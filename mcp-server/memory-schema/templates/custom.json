@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "custom",
+  "label": "Custom",
+  "description": "Start from five questions about your business and get a template written for it. Run mycobrain-memory template interview, edit the JSON it writes, then pass that file to init with --template. Used as is, this is a generic starting point.",
+  "interview": true,
+  "houseStrategy": "per_client",
+  "houseHint": "Add a house for each client or project whose facts must stay apart: mycobrain-memory house add <slug> \"<Name>\".",
+  "entityKinds": [
+    { "kind": "client", "label": "Client", "examples": ["a customer you do work for"] },
+    { "kind": "project", "label": "Project", "examples": ["a piece of work with a start and an end"] },
+    { "kind": "person", "label": "Person", "examples": ["a contact at a client"] },
+    { "kind": "vendor", "label": "Vendor", "examples": ["a supplier or tool you pay for"] }
+  ],
+  "worthRemembering": [
+    "Decisions and the reasons behind them.",
+    "Prices, terms and commitments, with dates.",
+    "Preferences people stated, in their words.",
+    "Constraints found the hard way."
+  ],
+  "exampleWrites": [
+    {
+      "text": "Decided to move the launch to May 12 so the client's legal review can finish first.",
+      "factType": "assertion", "assertionType": "decision", "domain": "delivery", "relation": "client", "entityKind": "client"
+    }
+  ],
+  "sourceKinds": ["meeting_transcript", "email", "chat", "document", "note", "agent_session"]
+}

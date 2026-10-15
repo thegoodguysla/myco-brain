@@ -28,7 +28,6 @@
  * Connection defaults to the docker-compose quickstart stack on localhost — the
  * same seeded, public localdev credentials the rest of the CLI uses.
  */
-import "dotenv/config";
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir, platform as osPlatform } from "node:os";
 import { dirname, join } from "node:path";
@@ -59,11 +58,13 @@ export interface InstallOpts {
 // The canonical MCP server entry every JSON-based client shares: run the
 // published package over stdio with the connection env. Workspace id is omitted
 // by default (the brain_ API key encodes it) and only set when asked.
-export function serverEntry(opts: InstallOpts): {
+export interface ServerEntry {
   command: string;
   args: string[];
   env: Record<string, string>;
-} {
+}
+
+export function serverEntry(opts: InstallOpts): ServerEntry {
   const env: Record<string, string> = {
     DATABASE_URL: opts.databaseUrl,
     BRAIN_API_KEY: opts.apiKey,
@@ -156,7 +157,12 @@ export function resolveClientPath(key: string, ctx: PathCtx): string | null {
 // ── JSON clients (Claude Desktop / Cursor / Windsurf / Claude Code fallback) ──
 // Merge our server under mcpServers, preserving every other server and key. Pure
 // and string-in/string-out so it is unit-testable without touching the disk.
-export function mergeMcpServers(existingText: string | null, opts: InstallOpts): string {
+export function mergeMcpServers(
+  existingText: string | null,
+  opts: InstallOpts,
+  entry: ServerEntry = serverEntry(opts),
+  name: string = SERVER_NAME
+): string {
   let root: Record<string, unknown> = {};
   if (existingText && existingText.trim()) {
     const parsed = JSON.parse(existingText);
@@ -170,9 +176,19 @@ export function mergeMcpServers(existingText: string | null, opts: InstallOpts):
     root.mcpServers && typeof root.mcpServers === "object" && !Array.isArray(root.mcpServers)
       ? (root.mcpServers as Record<string, unknown>)
       : {};
-  servers[SERVER_NAME] = serverEntry(opts);
+  servers[name] = entry;
   root.mcpServers = servers;
   return JSON.stringify(root, null, 2) + "\n";
+}
+
+/** Remove one server from a JSON client config, leaving every other key alone. */
+export function removeMcpServer(existingText: string | null, name: string): { text: string | null; changed: boolean } {
+  if (!existingText || !existingText.trim()) return { text: existingText, changed: false };
+  const root = JSON.parse(existingText) as Record<string, unknown>;
+  const servers = root.mcpServers as Record<string, unknown> | undefined;
+  if (!servers || typeof servers !== "object" || !(name in servers)) return { text: existingText, changed: false };
+  delete servers[name];
+  return { text: JSON.stringify(root, null, 2) + "\n", changed: true };
 }
 
 // ── Codex (~/.codex/config.toml) ─────────────────────────────────────────────
@@ -180,15 +196,15 @@ export function mergeMcpServers(existingText: string | null, opts: InstallOpts):
 // dependency, so this is a safe append-if-absent: if our block already exists we
 // leave the file untouched and report changed=false (the caller prints the block
 // so the user can reconcile by hand).
-export function codexBlock(opts: InstallOpts): string {
-  const e = serverEntry(opts);
+export function codexBlock(opts: InstallOpts, entry: ServerEntry = serverEntry(opts), name: string = SERVER_NAME): string {
+  const e = entry;
   const args = e.args.map((a) => JSON.stringify(a)).join(", ");
   const lines = [
-    `[mcp_servers.${SERVER_NAME}]`,
+    `[mcp_servers.${name}]`,
     `command = ${JSON.stringify(e.command)}`,
     `args = [${args}]`,
     ``,
-    `[mcp_servers.${SERVER_NAME}.env]`,
+    `[mcp_servers.${name}.env]`,
   ];
   for (const [k, v] of Object.entries(e.env)) lines.push(`${k} = ${JSON.stringify(v)}`);
   return lines.join("\n") + "\n";
@@ -205,6 +221,54 @@ export function buildCodexToml(
   if (!existingText || !existingText.trim()) return { text: block, changed: true };
   const sep = existingText.endsWith("\n") ? "\n" : "\n\n";
   return { text: existingText + sep + block, changed: true };
+}
+
+function escapeRe(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Marker line written above a block this package manages, so removal can take exactly what it added. */
+export const CODEX_BLOCK_MARKER = "# Added by mycobrain-setup; `mycobrain-setup memory --uninstall` removes it.";
+
+/**
+ * Remove the `[mcp_servers.<name>]` table and its sub-tables (`.env`) from a
+ * Codex config, leaving every other line as it was. The marker line above a
+ * managed block, and the blank line before it, go with it.
+ */
+export function removeCodexBlock(existingText: string | null, name: string): { text: string | null; changed: boolean } {
+  if (!existingText) return { text: existingText, changed: false };
+  const lines = existingText.split("\n");
+  const own = new RegExp(`^\\s*\\[\\s*mcp_servers\\.${escapeRe(name)}(\\.[^\\]]*)?\\s*\\]\\s*(#.*)?$`);
+  const header = /^\s*\[/;
+  let start = lines.findIndex((l) => own.test(l));
+  if (start === -1) return { text: existingText, changed: false };
+  let end = start + 1;
+  while (end < lines.length && !(header.test(lines[end]) && !own.test(lines[end]))) end++;
+  const toEof = end >= lines.length;
+  if (start > 0 && lines[start - 1] === CODEX_BLOCK_MARKER) {
+    start--;
+    if (toEof && start > 0 && lines[start - 1].trim() === "") start--;
+  }
+  const kept = [...lines.slice(0, start), ...lines.slice(end)];
+  let text = kept.join("\n");
+  if (toEof && text && !text.endsWith("\n")) text += "\n";
+  // A second block for the same name (hand-added) goes too.
+  const again = removeCodexBlock(text, name);
+  return { text: again.text, changed: true };
+}
+
+/** Replace (or add) the `[mcp_servers.<name>]` block: idempotent, unlike buildCodexToml's append-if-absent. */
+export function upsertCodexBlock(
+  existingText: string | null,
+  entry: ServerEntry,
+  name: string
+): { text: string; changed: boolean } {
+  const block = `${CODEX_BLOCK_MARKER}\n${codexBlock({ databaseUrl: "", apiKey: "" }, entry, name)}`;
+  const base = removeCodexBlock(existingText, name).text ?? "";
+  let text: string;
+  if (!base) text = block;
+  else text = base + (base.endsWith("\n") ? "\n" : "\n\n") + block;
+  return { text, changed: text !== (existingText ?? "") };
 }
 
 // ── Print-only clients (Zed / Continue / Cline / generic) ────────────────────
@@ -402,6 +466,9 @@ function printAgentInstructions(): void {
 }
 
 async function main(): Promise<void> {
+  // Loaded here, not at import: importing this module (mycobrain-setup memory
+  // does) must not pull a project's .env into the process.
+  (await import("dotenv")).config();
   const a = parseArgs(process.argv.slice(2));
   const ctx: PathCtx = {
     platform: osPlatform(),

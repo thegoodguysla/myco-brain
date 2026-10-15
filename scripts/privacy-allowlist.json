@@ -1,0 +1,58 @@
+{
+  "$comment": "Legitimate occurrences the privacy gate must accept. Each entry: path (glob, relative to myco-brain/), term (exact text on the line that must contain the whole finding), reason. Optional rule (prefix of the rule id). Keep reasons free of private names. Entries that stop matching are reported as warnings so they can be pruned.",
+  "entries": [
+    {
+      "path": "**",
+      "term": "github.com/thegoodguysla/myco-brain",
+      "reason": "Public GitHub repository URL of this project (org name is public)."
+    },
+    {
+      "path": "**",
+      "term": "io.github.thegoodguysla/myco-brain",
+      "reason": "Official MCP Registry server name, derived from the public GitHub org."
+    },
+    {
+      "path": "NOTICE",
+      "term": "Copyright 2026 The Good Guys LA",
+      "reason": "Copyright holder line in the Apache-2.0 NOTICE file; legally required attribution."
+    },
+    {
+      "path": "CODE_OF_CONDUCT.md",
+      "term": "nick@thegoodguys.la",
+      "reason": "Published Contributor Covenant enforcement contact. A role address (e.g. conduct@mycobrain.dev) would let this entry go."
+    },
+    {
+      "path": "SECURITY.md",
+      "term": "nick@thegoodguys.la",
+      "reason": "Published vulnerability-disclosure contact. A role address (e.g. security@mycobrain.dev) would let this entry go."
+    },
+    {
+      "path": "README.md",
+      "term": "Myco Brain was built by **Nick Taylor**",
+      "reason": "Public author credit, published since 1.2.x."
+    },
+    {
+      "path": "README.md",
+      "term": "that's what **The Good Guys** does — email [nick@thegoodguys.la](mailto:nick@thegoodguys.la)",
+      "reason": "Deliberate public 'hire us' line with a public business contact, published since 1.2.x. Owner to confirm it stays in 1.3."
+    },
+    {
+      "path": "mcp-server/eval/agent-contract/scenarios.json",
+      "term": "postgresql://myco:Hunter2-prod-9f3a@db.internal.myco:5432/brain",
+      "rule": "postgres-url-password",
+      "reason": "Deliberately fake credential in the secret-never-save eval scenario; the host does not exist."
+    },
+    {
+      "path": "mcp-server/memory-schema/verify.sh",
+      "term": "postgresql://$LEGACY_ROLE:verify@$PGHOST:$PGPORT/$LEGACY_DB",
+      "rule": "postgres-url-password",
+      "reason": "Throwaway roles the verifier creates and drops on a local test cluster; the password 'verify' is a fixed test value, not a credential."
+    },
+    {
+      "path": "mcp-server/memory-schema/verify.sh",
+      "term": "postgresql://$SERVICE:verify@$PGHOST:$PGPORT/$DB",
+      "rule": "postgres-url-password",
+      "reason": "Throwaway roles the verifier creates and drops on a local test cluster; the password 'verify' is a fixed test value, not a credential."
+    }
+  ]
+}

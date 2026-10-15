@@ -53,12 +53,28 @@ npm run typecheck
 npm test
 ```
 
-If you touch Docker or docs, also run:
+Also run the privacy gate from the repo root. It needs no install:
 
 ```bash
-cd ..
+node scripts/privacy-scan.mjs              # every tracked file
+node scripts/privacy-scan.mjs --npm-pack   # plus what `npm pack` would publish (build mcp-server first)
+```
+
+If you touch Docker or docs, also run (from the repo root):
+
+```bash
 docker compose config
 ```
+
+## Privacy Gate
+
+Myco's memory layer was first built inside a working business. CI fails any PR that adds private data to this repo. `scripts/privacy-scan.mjs` checks every tracked file and every file in the npm tarball for:
+
+- Private names: clients, partners, the original operator's own names and internal hosts. `scripts/privacy-denylist.json` stores them as salted hashes, so the list itself never spells them out.
+- Personal details: channel names used as memory source kinds (only when quoted, so ordinary prose passes), home-directory paths, internal hostnames and Paperclip instance ids.
+- Secrets: API keys and tokens, live Stripe keys, Supabase service-role JWTs, Postgres URLs with a real-looking inline password, bcrypt hashes outside test fixtures, and private keys.
+
+Each finding prints as `file:line  rule  snippet`, with the matched text masked. To fix one, remove the value and use a placeholder such as `postgresql://brain:brain@localhost:5432/brain`, `<password>`, `/Users/you/` or `/home/u/`. If the text really is public (a copyright line, the repo URL, a published contact), add an entry to `scripts/privacy-allowlist.json` with the file path, the exact term and a reason. Reviewers check every new allowlist entry. To add a private name to the denylist, run `node scripts/privacy-scan.mjs --hash "Name"` and paste the output into `hashedTerms`.
 
 ## Community Standards
 

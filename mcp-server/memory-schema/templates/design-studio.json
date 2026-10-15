@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "design-studio",
+  "label": "Design studio",
+  "description": "A brand, product or interior design studio working through rounds of feedback with each client. One house per client.",
+  "houseStrategy": "per_client",
+  "houseHint": "Add one house per client: mycobrain-memory house add <client-slug> \"<Client Name>\".",
+  "entityKinds": [
+    { "kind": "client", "label": "Client", "examples": ["Juniper Bakery", "Atlas Outdoor"] },
+    { "kind": "project", "label": "Project", "examples": ["brand refresh", "packaging system"] },
+    { "kind": "brand", "label": "Brand", "examples": ["the client's sub-brand for kids"] },
+    { "kind": "person", "label": "Person", "examples": ["the client's creative director"] },
+    { "kind": "supplier", "label": "Supplier", "examples": ["a paper mill", "a type foundry"] }
+  ],
+  "worthRemembering": [
+    "Each feedback round: what the client chose, what they rejected, and their words for why.",
+    "Brand rules that are not written down anywhere else: colors, type, tone, things never to do.",
+    "Approvals: who signed off on which version, and when.",
+    "File and version decisions: which master file is final and where it lives.",
+    "Supplier specs that bit you once: paper stock, print tolerances, lead times.",
+    "Fees, revision limits and what counts as a new round."
+  ],
+  "exampleWrites": [
+    {
+      "text": "Juniper Bakery rejected the serif wordmark in round 2 (\"too formal\"); round 3 continues the hand-drawn direction.",
+      "factType": "assertion", "assertionType": "decision", "domain": "delivery", "relation": "client", "entityKind": "client"
+    },
+    {
+      "text": "Juniper Bakery's brand green is PMS 7734 on uncoated stock; never place it on kraft paper.",
+      "factType": "assertion", "assertionType": "attribute", "domain": "delivery", "relation": "client", "entityKind": "client"
+    }
+  ],
+  "sourceKinds": ["meeting_transcript", "email", "chat", "document", "note", "agent_session"]
+}

@@ -6,13 +6,14 @@
  * runs a real embed/generate, so a green line means it WORKS. Prints a
  * green/yellow/red checklist with the exact fix for each line.
  *
- *   mycobrain-doctor          report status
+ *   mycobrain-doctor          report status (plus memory checks when memory is set up)
  *   mycobrain-doctor --fix    offer to pull any missing Ollama models
+ *   mycobrain-doctor --memory memory checks only: config, database, schema,
+ *                             bindings, hooks per runtime, worker, Ollama
  *
  * Zero-config: with no env set it checks the docker-compose quickstart stack.
  * Exit code is non-zero only when something is actually broken (a red line).
  */
-import "dotenv/config";
 import { createInterface } from "node:readline";
 import pg from "pg";
 import { getEmbeddingProvider } from "./embed.js";
@@ -27,6 +28,11 @@ import {
   pullModel,
   type OllamaProbe,
 } from "./doctor-live.js";
+
+// The memory checks read the environment as it was before any .env was loaded:
+// the memory CLI never loads one, and doctor must see what the hooks see.
+const MEMORY_ENV: Record<string, string | undefined> = { ...process.env };
+const MEMORY_ONLY = process.argv.includes("--memory");
 
 const LOCALDEV_DATABASE_URL = "postgresql://brain:brain@localhost:5432/brain";
 const LOCALDEV_API_KEY =
@@ -65,7 +71,32 @@ async function promptYesNo(question: string): Promise<boolean> {
   return a === "" || a === "y" || a === "yes";
 }
 
+async function memorySection(): Promise<{ fails: number; warns: number } | null> {
+  const { configPath } = await import("./memory-cli/config.js");
+  const { existsSync } = await import("node:fs");
+  if (!MEMORY_ONLY && !existsSync(configPath(MEMORY_ENV))) return null;
+  const { runMemoryDoctor } = await import("./memory-cli/setup/setup.js");
+  console.log("");
+  return runMemoryDoctor({
+    env: MEMORY_ENV,
+    out: (t) => console.log(t),
+    err: (t) => console.error(t),
+    readStdin: async () => "",
+  });
+}
+
 async function main(): Promise<void> {
+  if (MEMORY_ONLY) {
+    console.log(`\n  ${C.bold("Myco Brain — doctor (memory)")}`);
+    const m = await memorySection();
+    const fails = m?.fails ?? 0;
+    console.log("");
+    console.log(fails === 0
+      ? `  ${C.green("Memory is healthy.")}${m && m.warns ? ` ${m.warns} optional item(s) need attention (see above).` : ""}\n`
+      : `  ${C.red(`${fails} blocking issue${fails === 1 ? "" : "s"}`)}: fix the FAIL line(s) above, then re-run \`mycobrain-doctor --memory\`.\n`);
+    process.exit(fails === 0 ? 0 : 1);
+  }
+  (await import("dotenv")).config();
   const usingLocaldevDb = !process.env.DATABASE_URL && !process.env.SUPABASE_DB_URL;
   const dbUrl = process.env.DATABASE_URL || process.env.SUPABASE_DB_URL || LOCALDEV_DATABASE_URL;
   const apiKey = process.env.BRAIN_API_KEY || LOCALDEV_API_KEY;
@@ -240,8 +271,9 @@ async function main(): Promise<void> {
     console.log(`  ${mark(r.status)} ${C.bold(r.label.padEnd(18))} ${r.detail}`);
     if (r.fix && r.status !== "ok") console.log(`    ${C.dim("→ " + r.fix)}`);
   }
-  const fails = rows.filter((r) => r.status === "fail").length;
-  const warns = rows.filter((r) => r.status === "warn").length;
+  const memory = await memorySection();
+  const fails = rows.filter((r) => r.status === "fail").length + (memory?.fails ?? 0);
+  const warns = rows.filter((r) => r.status === "warn").length + (memory?.warns ?? 0);
   console.log("");
   if (fails === 0 && warns === 0) {
     console.log(`  ${C.green("All systems go.")} Connect a client and start feeding it sources.\n`);

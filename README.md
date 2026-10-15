@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-**Persistent, source-traceable memory for AI agents — self-hosted on your own Postgres, with no API keys required to run.**
+**Shared memory for your AI agents, on your own Postgres. Every fact keeps its source, a change supersedes the old fact instead of overwriting it, and each client's facts stay inside that client's boundary.**
 
 [![CI](https://github.com/thegoodguysla/myco-brain/actions/workflows/ci.yml/badge.svg)](https://github.com/thegoodguysla/myco-brain/actions)
 [![npm](https://img.shields.io/npm/v/@mycobrain/mcp-server)](https://www.npmjs.com/package/@mycobrain/mcp-server)
@@ -13,16 +13,77 @@
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](./LICENSE)
 [![MCP Compatible](https://img.shields.io/badge/MCP-compatible-blue)](https://modelcontextprotocol.io)
 
+## Memory for your agents in two commands
+
+```bash
+npm install -g @mycobrain/mcp-server
+mycobrain-setup memory
+```
+
+You need Node.js 20 or later. Setup asks a few questions, shows each file it is
+about to change, and waits for a yes. It backs up every file it edits, writes no
+secret into any of them, and finishes by writing one fact and reading it back.
+`mycobrain-setup memory --uninstall` removes what it added.
+
+- **Where the memory lives.** A local Postgres with pgvector: setup finds one on
+  your machine or starts one in Docker. Or give it any Postgres connection
+  string (Supabase, Neon, RDS, self-hosted) by reference, so the string never
+  lands in your shell history.
+- **Starter templates.** Agency, design studio, architecture or landscape firm,
+  solo consultant, or `custom`, a short interview that writes a template for
+  your own business. A template sets how clients are split into houses, the kinds
+  of entities, and what is worth remembering.
+- **Automatic in Claude Code and Codex.** Hooks recall the relevant facts at
+  session start and before every prompt. A background worker reads each finished
+  session and files the durable facts it finds.
+- **Over MCP in Cursor, Windsurf and Claude Desktop.** These have no hooks, so
+  they get an MCP server with two tools, `brain_memory_context` and
+  `brain_memory_write`, and instructions that tell the agent to recall before it
+  acts and to record what it learns.
+- **Facts with a source, never overwritten.** Every fact records where it came
+  from. A changed fact supersedes the old one, and `mycobrain-memory history`
+  shows both and the reason.
+- **Client boundaries, enforced in the database.** Houses keep clients apart, and
+  only you create them. `mycobrain-memory binding add <name> --house <slug>`
+  gives a contractor's agent one client and nothing else. Each tool gets its own
+  credential, so you can see which tool wrote a fact and revoke one tool without
+  touching the others.
+- **No API keys.** The worker reads sessions with your own Claude or Codex
+  subscription, through the `claude` or `codex` CLI you are already signed in to.
+  Embeddings run locally with Ollama if you have it. Without Ollama, recall
+  matches the words of your prompt, which works well for names, places and
+  numbers.
+- **Dream, off by default.** Turn it on and it proposes merges of duplicate
+  facts, per-client dossiers and cross-client patterns. Nothing changes until you
+  approve a proposal with `mycobrain-memory review approve`.
+
+Check it at any time with `mycobrain-doctor --memory`. Walkthrough:
+[docs/memory-quickstart.md](docs/memory-quickstart.md). Every command:
+[docs/memory-cli.md](docs/memory-cli.md).
+
+Before release we ran the documented commands from the packed npm tarball in a
+fresh home directory, set up as a fictional landscape firm. A decision made in
+the first session came back unprompted in the third. A change superseded the old
+fact and kept its history. An agent scoped to one client found nothing from
+another. With the database stopped, sessions still started and a write was
+queued and delivered later. Uninstall put the config files back byte for byte.
+
+## The document engine (optional)
+
+The engine is the part of Myco Brain that came first: ingest documents, repos and
+chat exports, search them, build a knowledge graph, and trace every answer to the
+document it came from. It runs as a Docker stack, next to the memory layer or on
+its own. Add it when you want answers from your documents, not only the facts
+your agents record. Most of what follows is about the engine.
+
 ![Watch it remember — save, ask days later, recall with provenance](./demos/media/watch-it-remember.gif)
 
 - **Source-traceable.** Every fact traces to the document it came from (`brain_why`) — no trust-me summaries.
 - **Trust that compounds.** Independent corroboration _raises_ a fact's confidence; a contradiction _supersedes_ it — kept and audited, never silently overwritten.
 - **Keyless & local-first.** Full-text + semantic search and the knowledge graph all run with zero hosted dependency — add an Anthropic key only for the most accurate graph.
-- **Yours.** Apache-2.0, plain Postgres tables, 13 MCP tools. Works with Claude, Cursor, Windsurf, Continue, Zed.
+- **Yours.** Apache-2.0, plain Postgres tables, 13 engine MCP tools. Works with Claude, Cursor, Windsurf, Continue, Zed.
 
 **Who it's for:** **dev teams** running agents that need one shared memory · **agencies** needing hard per-client isolation · **anyone** who wants their assistant to remember across sessions — import your ChatGPT / Claude history (from your data export) and your AI knows you on day one.
-
-_Built solo by a growth marketer — not a career engineer — directing AI coding agents over ~3 months. [How it was built ↓](#who-built-this)_
 
 The usual fix for agent amnesia — letting an LLM maintain its own memory —
 fills it with duplicates, hallucinated summaries, and confident answers nobody
@@ -64,7 +125,8 @@ with `brain_why` — no per-project prompting. Tune the policy in one copy-paste
 block: [Teach your agent to use it well](./docs/agent-setup.md).
 
 Quick links:
-[10-minute quickstart](#get-started-in-under-10-minutes) ·
+[Memory in two commands](#memory-for-your-agents-in-two-commands) ·
+[Engine quickstart](#get-started-in-under-10-minutes) ·
 [Teach your agent to use it well](./docs/agent-setup.md) ·
 [The trust engine](#memory-that-gets-more-trustworthy-compounding-confidence) ·
 [Benchmark — run it yourself](#benchmark--run-it-yourself) ·
@@ -313,7 +375,9 @@ mislead (see [the benchmark section](#benchmark--run-it-yourself)).
 
 ## Get Started In Under 10 Minutes
 
-Verified local path: Docker Compose from a fresh clone.
+The document engine. Verified local path: Docker Compose from a fresh clone. (For
+memory alone you need none of this; see
+[Memory for your agents in two commands](#memory-for-your-agents-in-two-commands).)
 
 ```bash
 git clone https://github.com/thegoodguysla/myco-brain.git
@@ -611,7 +675,7 @@ relative to the repo root.)
 | New types are proposed (and auto-promote only when corroborated + opted-in) | `npm run test:dynamic-schema` · `npm run test:schema-promotion` |
 | Strict curation mode blocks all auto-promotion | `npm run test:strict-mode` |
 | Private documents are private | `npm run test:sharing` |
-| All 13 tools fit in your context (~2.5K tokens, not bloat) | `npm run audit:tokens` |
+| All 15 tools fit in your context (~4.0K tokens; ~1.5K for the 2 memory-only tools) | `npm run audit:tokens` |
 | Agency: Client A can't read Client B (workspace RLS) | `npm run test:agency` |
 | Reviewing a proposal actually promotes/rejects it | `npm run test:review` |
 | Read-only REST API: auth, read-only, DoS-capped | `npm run test:rest` |
@@ -632,7 +696,7 @@ SaaS, customer support, e-commerce).
 ## Architecture
 
 <p align="center">
-  <img src="./docs/architecture.svg" alt="Myco architecture — MCP clients call 11 brain tools through a deterministic write path into Postgres, the source of truth. A trust engine compounds confidence and supersedes contradictions. An optional, local-first LLM layer only proposes; it never becomes the store." width="100%">
+  <img src="./docs/architecture.svg" alt="Myco architecture — MCP clients call the brain tools through a deterministic write path into Postgres, the source of truth. A trust engine compounds confidence and supersedes contradictions. An optional, local-first LLM layer only proposes; it never becomes the store." width="100%">
 </p>
 
 The design is simple on purpose: **the database is authoritative, the write
@@ -640,7 +704,16 @@ path is programmatic, and LLMs assist without becoming the memory store.**
 
 ## Tool Surface
 
-Myco Brain exposes 13 MCP tools:
+The MCP server lists 15 tools with the engine configured, and 2 when it runs
+memory-only (what `mycobrain-setup memory` writes for Cursor, Windsurf and
+Claude Desktop).
+
+Memory tools:
+
+- `brain_memory_context`
+- `brain_memory_write`
+
+Engine tools:
 
 - `brain_context_pack`
 - `brain_search`

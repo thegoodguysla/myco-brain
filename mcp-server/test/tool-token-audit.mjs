@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Tool-schema token audit (WO-3). Measures what the 11 brain_* tool
+ * Tool-schema token audit (WO-3). Measures what the brain_* tool
  * definitions cost in an agent's context window — the ListTools payload the
  * model sees on every connection — and guards it against silent growth.
  *
@@ -12,6 +12,7 @@
  */
 import { countTokens } from "gpt-tokenizer/model/gpt-4o";
 import { TOOLS } from "../dist/index.js";
+import { toolsForMode } from "../dist/server-mode.js";
 
 // Profile loading kicks in above this; also the regression ceiling.
 const BUDGET_TOKENS = 8000;
@@ -32,6 +33,9 @@ const rows = TOOLS.map((t) => {
 });
 
 const grandTotal = countTokens(JSON.stringify({ tools: TOOLS }));
+// What a memory-only install lists (MEMORY_* set, no engine key).
+const memoryOnlyTools = toolsForMode(TOOLS, "memory-only");
+const memoryOnlyTotal = countTokens(JSON.stringify({ tools: memoryOnlyTools }));
 rows.sort((a, b) => b.totalTokens - a.totalTokens);
 
 const pad = (s, n) => String(s).padEnd(n);
@@ -44,10 +48,11 @@ for (const r of rows) {
 }
 console.log("  " + "─".repeat(50));
 console.log(`  ${pad("ListTools payload total", 24)}${padl("", 8)}${padl("", 9)}${padl(grandTotal, 9)}\n`);
+console.log(`  Memory-only mode lists ${memoryOnlyTools.length} tools: ${memoryOnlyTotal} tokens\n`);
 console.log(`  Budget: ${BUDGET_TOKENS} tokens — ${grandTotal <= BUDGET_TOKENS ? "OK" : "OVER"} (${grandTotal})`);
 console.log(
   grandTotal <= BUDGET_TOKENS
-    ? `  The full 11-tool surface fits comfortably; no profile split needed.\n`
+    ? `  The full ${TOOLS.length}-tool surface fits comfortably; no profile split needed.\n`
     : `  Over budget — set BRAIN_TOOL_PROFILE=core to load only the essential tools.\n`,
 );
 

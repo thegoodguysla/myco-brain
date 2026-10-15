@@ -59,3 +59,8 @@ fi
 echo
 echo "Up. Verify with:  docker compose logs -f mcp-server"
 echo "Stats once ingested:  the brain_stats tool (embedded_chunks, relations, people)."
+echo
+echo "Optional: automatic memory for Claude Code, Codex, Cursor, Windsurf and Claude Desktop"
+echo "(recall before each prompt, facts filed with their source). This script does not run it:"
+echo "  npm install -g @mycobrain/mcp-server && mycobrain-setup memory"
+echo "  Guide: docs/memory-quickstart.md"

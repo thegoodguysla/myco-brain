@@ -1,6 +1,18 @@
 # Myco Brain Quickstart
 
-This is the fastest verified path from fresh clone to first memory retrieval.
+> **Want automatic memory for Claude Code, Codex, Cursor, Windsurf or Claude
+> Desktop?** Start with the [memory quickstart](memory-quickstart.md) instead. It
+> is two commands, needs no Docker if you have Postgres, and works without this
+> stack:
+>
+> ```bash
+> npm install -g @mycobrain/mcp-server
+> mycobrain-setup memory
+> ```
+
+This page covers the optional document engine: ingest files and repos, search
+them, build a knowledge graph, and trace every answer to its source. It is the
+fastest verified path from a fresh clone to a first retrieval.
 
 ## Prerequisites
 
@@ -145,7 +157,7 @@ source chain, and `brain_stats` shows how much of your memory is source-backed.
 
 ## What You Get
 
-The MCP server exposes 13 tools:
+The MCP server lists 15 tools. These 13 are the document engine:
 
 - `brain_context_pack`
 - `brain_search`
@@ -160,3 +172,8 @@ The MCP server exposes 13 tools:
 - `brain_stats`
 - `brain_set_mode`
 - `brain_self_check`
+
+The other two, `brain_memory_context` and `brain_memory_write`, are the shared
+memory tools. They answer once memory is set up (see the
+[memory quickstart](memory-quickstart.md)). A server configured for memory only
+lists just those two. Full reference: [api-reference.md](api-reference.md).

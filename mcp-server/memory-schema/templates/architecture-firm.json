@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "architecture-firm",
+  "label": "Architecture or landscape architecture firm",
+  "description": "An architecture, landscape architecture or interiors practice delivering projects on real sites under permits and consultant teams. One house per client; projects and sites are entities inside it.",
+  "houseStrategy": "per_client",
+  "houseHint": "Add one house per client: mycobrain-memory house add <client-slug> \"<Client Name>\"; then add each project and site with mycobrain-memory entity add.",
+  "entityKinds": [
+    { "kind": "client", "label": "Client", "examples": ["Maple Street HOA", "City of Riverton Parks"] },
+    { "kind": "project", "label": "Project", "examples": ["Riverside Park renovation", "Hillcrest residence garden"] },
+    { "kind": "site", "label": "Site", "examples": ["412 Maple Street", "the north slope parcel"] },
+    { "kind": "consultant", "label": "Consultant", "examples": ["civil engineer", "arborist", "irrigation designer"] },
+    { "kind": "contractor", "label": "Contractor", "examples": ["the general contractor", "the planting subcontractor"] },
+    { "kind": "jurisdiction", "label": "Jurisdiction or agency", "examples": ["county planning department", "water district"] },
+    { "kind": "supplier", "label": "Supplier or nursery", "examples": ["a native plant nursery", "a stone yard"] },
+    { "kind": "person", "label": "Person", "examples": ["the client's project manager"] }
+  ],
+  "worthRemembering": [
+    "Site conditions found on survey or visit: soils, drainage, grades, existing trees, utilities.",
+    "Permit and agency requirements, submission dates and conditions of approval.",
+    "Plant and material selections, and every substitution with its reason.",
+    "Client decisions on scope and budget, and change orders with their cost.",
+    "Consultant and contractor commitments: who owes what drawing or answer by when.",
+    "Lessons from construction: details that failed, sequences that worked."
+  ],
+  "exampleWrites": [
+    {
+      "text": "Riverside Park: county planning requires a tree protection plan before demolition; submitted 2026-03-04.",
+      "factType": "assertion", "assertionType": "commitment", "domain": "delivery", "relation": "client", "entityKind": "project"
+    },
+    {
+      "text": "Hillcrest garden: swapped Quercus agrifolia for Quercus douglasii (nursery shortage); client approved the swap on site.",
+      "factType": "assertion", "assertionType": "decision", "domain": "delivery", "relation": "client", "entityKind": "project"
+    }
+  ],
+  "sourceKinds": ["meeting_transcript", "email", "document", "note", "calendar", "voice_note", "agent_session"]
+}

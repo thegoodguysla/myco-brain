@@ -1,6 +1,6 @@
 {
   "name": "@mycobrain/mcp-server",
-  "version": "1.2.9",
+  "version": "1.3.0",
   "mcpName": "io.github.thegoodguysla/myco-brain",
   "description": "Self-hosted memory layer for AI agents — MCP server backed by Postgres + pgvector + knowledge graph",
   "type": "module",
@@ -13,7 +13,8 @@
     "mycobrain-onboard": "dist/onboard.js",
     "mycobrain-doctor": "dist/doctor.js",
     "mycobrain-review": "dist/review.js",
-    "mycobrain-rest": "dist/rest-server.js"
+    "mycobrain-rest": "dist/rest-server.js",
+    "mycobrain-memory": "dist/memory-cli/main.js"
   },
   "repository": {
     "type": "git",
@@ -37,7 +38,10 @@
   ],
   "license": "Apache-2.0",
   "files": [
-    "dist/"
+    "dist/",
+    "memory-schema/*.sql",
+    "memory-schema/README.md",
+    "memory-schema/templates/*.json"
   ],
   "scripts": {
     "build": "tsc",
@@ -51,6 +55,7 @@
     "test": "vitest run",
     "test:e2e": "vitest run --config vitest.e2e.config.ts src/smoke-test.e2e.ts",
     "test:e2e:memory": "vitest run --config vitest.e2e.config.ts src/smoke-memory.e2e.ts",
+    "test:e2e:memory-cli": "vitest run --config vitest.e2e.config.ts src/memory-cli/",
     "test:direction": "node test/extraction-direction-check.mjs",
     "test:reliability": "node test/extraction-reliability-check.mjs",
     "test:contradiction": "node test/contradiction-hardening-check.mjs",
@@ -79,6 +84,7 @@
     "test:milestones": "node test/milestones-check.mjs",
     "test:export-detect": "node test/export-detect-check.mjs",
     "test:doctor": "node test/doctor-check.mjs",
+    "test:memory": "node test/memory-coexistence-check.mjs",
     "check:contract-drift": "node eval/agent-contract/drift-guard.mjs",
     "eval:contract": "node eval/agent-contract/run.mjs"
   },

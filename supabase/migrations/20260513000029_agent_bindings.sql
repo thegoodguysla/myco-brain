@@ -6,7 +6,7 @@
 --   3. Queryable by agent and workspace
 --
 -- Design:
---   - Paperclip agents are identified by UUID (e.g. 3d67ab99-c0a8-4b14-bc7b-cb42b97a9e49)
+--   - Paperclip agents are identified by UUID (e.g. <paperclip-agent-uuid>)
 --   - Myco Brain agents use a text agent_id in the agents table
 --   - agent_bindings maps paperclip_agent_id ↔ brain_agent_id within a workspace
 --   - Backfill-safe: existing agents can be bound by inserting rows into agent_bindings

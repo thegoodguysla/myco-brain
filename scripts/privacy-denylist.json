@@ -1,0 +1,151 @@
+{
+  "$comment": "Privacy gate denylist. Private names are stored only as salted SHA-256 hashes of their normalized tokens so this public file never spells them out. Add one with: node scripts/privacy-scan.mjs --hash \"Name\" [--case-sensitive]. Plain-text extras can be supplied at run time with --extra-denylist <file> or MYCO_PRIVACY_EXTRA_DENYLIST; never commit that file.",
+  "hashedTerms": [
+    {
+      "id": "client-1",
+      "category": "client",
+      "caseSensitive": false,
+      "words": 2,
+      "sha256": "3d85e0fa6c09b7b3d9c09f1e3b01a63aaea6b73620d9d7767c88a01a6fe39a27"
+    },
+    {
+      "id": "client-2",
+      "category": "client",
+      "caseSensitive": false,
+      "words": 1,
+      "sha256": "11d5c99864b4bc0cc91d30bf580be5e9386732a535e2f80d07af1719e68e66af"
+    },
+    {
+      "id": "client-3",
+      "category": "client",
+      "caseSensitive": false,
+      "words": 1,
+      "sha256": "a7b3e573e6f23e003194f477f6423b051d525a4f873fc6d43e1834a35aa0a3e3"
+    },
+    {
+      "id": "client-4",
+      "category": "client",
+      "caseSensitive": true,
+      "words": 1,
+      "sha256": "b42237ea916efa67a3e9ec79687c8cb53db356175b3a33976587386fef2cc670"
+    },
+    {
+      "id": "client-5",
+      "category": "client",
+      "caseSensitive": true,
+      "words": 2,
+      "sha256": "8ee0309c101c1f74cea67952759dea8573355013a74bf09c87239532cc31da7b"
+    },
+    {
+      "id": "client-6",
+      "category": "client",
+      "caseSensitive": false,
+      "words": 1,
+      "sha256": "210c9a0299518ce70e3f95256cb3f3e4897d3d8fbdb7f7ca538c95b3adb6fed1"
+    },
+    {
+      "id": "client-7",
+      "category": "client",
+      "caseSensitive": true,
+      "words": 1,
+      "sha256": "dade3ed8ebef7206c94c0aa73188ec9674ec92136c10ba6df79f3cb92cb50f42"
+    },
+    {
+      "id": "client-8",
+      "category": "client",
+      "caseSensitive": false,
+      "words": 3,
+      "sha256": "41f9b3f1cc6c8b1776233493bda732efe40262203f8d741234a6bd123aa238b2"
+    },
+    {
+      "id": "agency-1",
+      "category": "agency",
+      "caseSensitive": false,
+      "words": 3,
+      "sha256": "e5cb8445032ac60afe22100b96559dcc025b76cada6e0be660c765d6459d29b4"
+    },
+    {
+      "id": "agency-2",
+      "category": "agency",
+      "caseSensitive": false,
+      "words": 1,
+      "sha256": "dc20ea41f6281b65a78c252e1bc7871c74be573896795bfc0669693b1c74e0b8"
+    },
+    {
+      "id": "agency-3",
+      "category": "agency",
+      "caseSensitive": false,
+      "words": 1,
+      "sha256": "d20139083f784568b6378bddb38db11c0bac3f466ad7388466300362ca449286"
+    },
+    {
+      "id": "agency-4",
+      "category": "agency",
+      "caseSensitive": true,
+      "words": 1,
+      "sha256": "742fda420e350eac9dbb6f84ee91ed61cf94491e06b839b4e17915fda886d3e9"
+    },
+    {
+      "id": "founder-1",
+      "category": "founder",
+      "caseSensitive": false,
+      "words": 2,
+      "sha256": "063343f5729b8733b43a85ad55486bdcfe636c08d53b97d2fb01e2d82c4f5539"
+    },
+    {
+      "id": "founder-2",
+      "category": "founder",
+      "caseSensitive": false,
+      "words": 1,
+      "sha256": "fd7849d2ed2643d4fae8f92bcea9c3cb9d6cd0fccaa08bac05bf899b6ba1fbed"
+    },
+    {
+      "id": "host-1",
+      "category": "internal-host",
+      "caseSensitive": false,
+      "words": 1,
+      "sha256": "50c009cf6c7e745d6b56a1dfcd22be81fb488084a6afc29e86f40f334ef58105"
+    },
+    {
+      "id": "host-2",
+      "category": "internal-host",
+      "caseSensitive": false,
+      "words": 3,
+      "sha256": "5555586a92407b164080d8ad378e820af95630b22ae447be1416b0065a395572"
+    }
+  ],
+  "privateLiterals": [
+    "otter",
+    "wispr",
+    "buzz",
+    "command_center",
+    "claude_cowork",
+    "nick",
+    "nicktaylor",
+    "nick-taylor"
+  ],
+  "$privateLiteralsComment": "Matched only as quoted literals (\"otter\", 'buzz', `nick`) so ordinary prose does not trip the gate. These are the personal channel source kinds and owner principal ids of the private deployment.",
+  "placeholderUserNames": [
+    "x",
+    "me",
+    "you",
+    "user",
+    "username",
+    "name",
+    "runner",
+    "example",
+    "jane",
+    "john",
+    "alice",
+    "bob",
+    "rosa",
+    "dev",
+    "demo"
+  ],
+  "$placeholderUserNamesComment": "Home-directory names accepted in /Users/<name>/ and /home/<name>/ paths: generic placeholders and the fictional fixture persona (Rosa, Verdant Grove).",
+  "publicPaperclipHosts": [
+    "paperclip.ing",
+    "www.paperclip.ing",
+    "docs.paperclip.ing"
+  ]
+}

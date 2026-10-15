@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "agency",
+  "label": "Agency",
+  "description": "A marketing, creative or digital agency that runs work for several clients at once. One house per client keeps each client's facts apart.",
+  "houseStrategy": "per_client",
+  "houseHint": "Add one house per client: mycobrain-memory house add <client-slug> \"<Client Name>\".",
+  "entityKinds": [
+    { "kind": "client", "label": "Client", "examples": ["Harbor Coffee Co.", "Northwind Labs"] },
+    { "kind": "person", "label": "Person", "examples": ["the client's marketing lead", "a freelance copywriter"] },
+    { "kind": "campaign", "label": "Campaign", "examples": ["Spring launch", "Q3 paid social"] },
+    { "kind": "vendor", "label": "Vendor", "examples": ["a print shop", "a media buying platform"] },
+    { "kind": "partner", "label": "Partner", "examples": ["a referral partner", "a white-label dev shop"] }
+  ],
+  "worthRemembering": [
+    "Prices quoted and prices accepted, with the date and who agreed.",
+    "Scope decisions: what is in, what was cut, and why.",
+    "Client preferences and the feedback that rejected a direction.",
+    "Who approves what on the client side, and how they like to be asked.",
+    "Commitments and deadlines you gave, and the ones the client gave you.",
+    "Results that changed a plan: a channel that worked, a test that failed."
+  ],
+  "exampleWrites": [
+    {
+      "text": "Harbor Coffee accepted the retainer at $6,500/month starting March 1; their CMO signed off.",
+      "factType": "assertion", "assertionType": "price", "domain": "revenue", "relation": "client", "entityKind": "client"
+    },
+    {
+      "text": "Harbor Coffee's founder approves all copy before launch; send drafts by Tuesday for a Friday ship.",
+      "factType": "assertion", "assertionType": "preference", "domain": "relationship", "relation": "client", "entityKind": "client"
+    }
+  ],
+  "sourceKinds": ["meeting_transcript", "email", "chat", "document", "calendar", "crm", "agent_session"]
+}
